@@ -22,7 +22,7 @@ async function responde(req, u) {
   const k = await clave();
   if (req.mode === 'navigate') {
     const salir = u.searchParams.has('salir'), r = u.pathname.slice(BASE.length);
-    if (k && !salir && (r === '' || r === 'index.html')) try { const e = (await indice(k, true)).pagina; return new Response(await abre(e.f, k), {headers: {'Content-Type': e.ct}}); }
+    if (k && !salir && (r === '' || r === 'index.html')) try { const I = await indice(k, true), e = I[u.searchParams.has('licencias') ? '/static/realista/LICENCIAS.md' : u.searchParams.get('version') === 'realista' ? 'pagina:realista' : 'pagina']; return new Response(await abre(e.f, k), {headers: {'Content-Type': e.ct}}); }
       catch (e) { if (e.name !== 'OperationError') return new Response('No se pudo cargar la vista 3D. Comprueba la conexión y recarga la página.', {status: 502, headers: {'Content-Type': 'text/plain; charset=utf-8'}}); }   // OperationError: cambió la contraseña
     if (salir) IDX = null;
     return fetch(BASE + 'index.html', {cache: 'no-cache'});

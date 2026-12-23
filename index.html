@@ -37,7 +37,7 @@ async function trabajador() {
   await navigator.serviceWorker.register(BASE + 'sw.js', {scope: BASE, updateViaCache: 'none'});
   await navigator.serviceWorker.ready;
 }
-function entra() { if (location.pathname !== BASE || location.search) location.replace(BASE); else location.reload(); }
+function entra() { if (location.pathname !== BASE || new URLSearchParams(location.search).has('salir')) location.replace(BASE); else location.reload(); }
 (async () => { try {
   if (new URLSearchParams(location.search).has('salir')) { await fin((await bd('readwrite')).delete('clave')); history.replaceState(null, '', BASE); return; }
   const s = await fin((await bd('readonly')).get('clave'));   // recarga forzada (Ctrl+Mayús+R) con la sesión abierta
