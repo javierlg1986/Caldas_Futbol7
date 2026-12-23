@@ -10,7 +10,9 @@ const leeClave = () => new Promise((ok, mal) => { const r = indexedDB.open('viso
   r.onsuccess = () => { const q = r.result.transaction('s').objectStore('s').get('clave'); q.onsuccess = () => { r.result.close(); ok(q.result); }; q.onerror = () => mal(q.error); }; });
 async function clave() { const s = await leeClave().catch(() => null); return s && s.hasta > Date.now() ? s.k : null; }
 async function abre(f, k, cache) {
-  const r = await fetch(BASE + 'd/' + f, {cache: cache || 'default'}); if (!r.ok) throw new Error('No se pudo descargar un fichero de datos');
+  let r = null;   // tres intentos: Pages falla a veces con muchas descargas a la vez
+  for (let i = 0; i < 3 && !(r && r.ok); i++) { if (i) await new Promise(s => setTimeout(s, 600 * i)); r = await fetch(BASE + 'd/' + f, {cache: i ? 'reload' : cache || 'default'}).catch(() => null); }
+  if (!r || !r.ok) throw new Error('No se pudo descargar un fichero de datos');
   const b = new Uint8Array(await r.arrayBuffer());
   const c = await crypto.subtle.decrypt({name: 'AES-GCM', iv: b.subarray(0, 12)}, k, b.subarray(12));
   return new Response(new Blob([c]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
