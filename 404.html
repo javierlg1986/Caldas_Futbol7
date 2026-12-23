@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Acceso restringido</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="data:,">
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f3f8;color:#1e114b;font:15px/1.45 Quicksand,"Segoe UI",Arial,sans-serif}
+form{background:#fff;padding:28px;border-radius:14px;width:min(330px,calc(100vw - 80px));box-shadow:0 6px 28px rgba(30,17,75,.12)}
+h1{font-size:19px;margin:0 0 16px}label{display:block;font-weight:600;margin-bottom:6px}
+input{box-sizing:border-box;width:100%;padding:10px 12px;border:1px solid #b9b5c9;border-radius:8px;font:inherit}
+button{margin-top:14px;width:100%;padding:11px;border:0;border-radius:999px;background:#1e114b;color:#fff;font:600 15px inherit;font-family:inherit;cursor:pointer}
+button:disabled{opacity:.6}input:focus-visible,button:focus-visible{outline:3px solid #47bab6;outline-offset:2px}
+#msg{min-height:1.4em;margin:12px 0 0;color:#b3203a}
+</style>
+</head>
+<body>
+<form id="f">
+  <h1>Acceso restringido</h1>
+  <label for="c">Contraseña</label>
+  <input id="c" type="password" autocomplete="current-password" required autofocus>
+  <button id="b">Entrar</button>
+  <p id="msg" role="alert"></p>
+</form>
+<script>
+const BASE = '/Caldas_Futbol7/', HORAS = 12, $ = i => document.getElementById(i);
+const di = m => { $('msg').textContent = m; };
+const un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const bd = modo => new Promise((ok, mal) => { const r = indexedDB.open('visor-acceso', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('s'); r.onerror = () => mal(r.error);
+  r.onsuccess = () => ok(r.result.transaction('s', modo).objectStore('s')); });
+const fin = q => new Promise((ok, mal) => { q.onsuccess = () => ok(q.result); q.onerror = () => mal(q.error); });
+async function trabajador() {
+  if (!('serviceWorker' in navigator) || !window.crypto?.subtle) throw new Error('Este navegador no permite abrir el visor (¿ventana privada?). Prueba con Chrome, Edge, Firefox o Safari actualizados.');
+  await navigator.serviceWorker.register(BASE + 'sw.js', {scope: BASE, updateViaCache: 'none'});
+  await navigator.serviceWorker.ready;
+}
+function entra() { if (location.pathname !== BASE || location.search) location.replace(BASE); else location.reload(); }
+(async () => { try {
+  if (new URLSearchParams(location.search).has('salir')) { await fin((await bd('readwrite')).delete('clave')); history.replaceState(null, '', BASE); return; }
+  const s = await fin((await bd('readonly')).get('clave'));   // recarga forzada (Ctrl+Mayús+R) con la sesión abierta
+  if (s && s.hasta > Date.now() && !sessionStorage.getItem('vuelta')) { sessionStorage.setItem('vuelta', '1'); await trabajador(); location.reload(); return; }
+  sessionStorage.removeItem('vuelta');
+} catch (e) { di(e.message); } })();
+$('f').onsubmit = async ev => { ev.preventDefault(); di(''); $('b').disabled = true; $('b').textContent = 'Comprobando…';
+  try {
+    await trabajador();
+    const a = await (await fetch(BASE + 'acceso.json', {cache: 'no-store'})).json(), p = un64(a.prueba);
+    const m = await crypto.subtle.importKey('raw', new TextEncoder().encode($('c').value), 'PBKDF2', false, ['deriveKey']);
+    const k = await crypto.subtle.deriveKey({name: 'PBKDF2', hash: 'SHA-256', salt: un64(a.sal), iterations: a.vueltas}, m, {name: 'AES-GCM', length: 256}, false, ['decrypt']);
+    try { await crypto.subtle.decrypt({name: 'AES-GCM', iv: p.slice(0, 12)}, k, p.slice(12)); } catch (e) { throw new Error('Contraseña incorrecta.'); }
+    await fin((await bd('readwrite')).put({k, hasta: Date.now() + HORAS * 3600e3}, 'clave'));
+    sessionStorage.removeItem('vuelta'); entra();
+  } catch (e) { di(e.message); $('b').disabled = false; $('b').textContent = 'Entrar'; $('c').select(); } };
+</script>
+</body>
+</html>
